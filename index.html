@@ -1,0 +1,537 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Carte Mentale — Filippa Brink · Libéro</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: #f4f3ef;
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif;
+    min-height: 100vh;
+  }
+
+  /* ── Header ── */
+  #header {
+    background: #fff;
+    border-bottom: 1px solid #ddd;
+    padding: 10px 20px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 10px;
+    position: sticky;
+    top: 0;
+    z-index: 100;
+  }
+  #header h1 {
+    font-size: 14px;
+    font-weight: 700;
+    color: #111;
+    letter-spacing: 0.02em;
+  }
+  #header p { font-size: 11px; color: #777; margin-top: 1px; }
+
+  /* ── Legend ── */
+  #legend {
+    display: flex;
+    gap: 20px;
+    flex-wrap: wrap;
+    align-items: center;
+    font-size: 10.5px;
+    color: #555;
+  }
+  .leg { display: flex; align-items: center; gap: 7px; }
+  .leg svg { display: block; flex-shrink: 0; }
+  #hint { font-size: 9.5px; color: #aaa; }
+
+  /* ── Scroll container ── */
+  #scroll-outer {
+    overflow-x: auto;
+    overflow-y: auto;
+    width: 100%;
+    padding: 24px 20px 32px;
+  }
+
+  /* ── Canvas wrap ── */
+  #wrap {
+    position: relative;
+    width: 1800px;
+    height: 720px;
+    margin: 0 auto;
+  }
+  canvas {
+    position: absolute;
+    top: 0; left: 0;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  /* ── Nodes ── */
+  .node {
+    position: absolute;
+    border-radius: 10px;
+    padding: 7px 9px 9px;
+    border: 1px solid;
+    z-index: 1;
+    min-width: 142px;
+    max-width: 158px;
+    background: #fff;
+  }
+  .node-title {
+    font-size: 10px;
+    font-weight: 700;
+    margin-bottom: 5px;
+    padding-bottom: 3px;
+    border-bottom: 1px solid rgba(0,0,0,0.12);
+    line-height: 1.3;
+  }
+  .item {
+    font-size: 8.8px;
+    line-height: 1.55;
+    padding: 1px 3px;
+    border-radius: 3px;
+    cursor: pointer;
+    display: block;
+    transition: background 0.12s, color 0.15s, opacity 0.2s, font-weight 0.1s;
+  }
+  .item:hover { background: rgba(0,0,0,0.07); }
+  .item.active  { font-weight: 700; }
+  .item.linked  { font-weight: 600; }
+  .item.dimmed  { opacity: 0.18; }
+
+  /* ── Color themes ── */
+  .c-pink   { background:#FBEAF0; border-color:#D4537E; }
+  .c-pink   .node-title { color:#72243E; border-color:#D4537E55; }
+  .c-pink   .item { color:#993556; }
+  .c-pink   .item.active,
+  .c-pink   .item.linked { color:#4a0f22; background:rgba(180,50,90,0.13); }
+
+  .c-purple { background:#EEEDFE; border-color:#7F77DD; }
+  .c-purple .node-title { color:#3C3489; border-color:#7F77DD55; }
+  .c-purple .item { color:#534AB7; }
+  .c-purple .item.active,
+  .c-purple .item.linked { color:#1e1870; background:rgba(100,90,210,0.13); }
+
+  .c-blue   { background:#E6F1FB; border-color:#378ADD; }
+  .c-blue   .node-title { color:#0C447C; border-color:#378ADD55; }
+  .c-blue   .item { color:#185FA5; }
+  .c-blue   .item.active,
+  .c-blue   .item.linked { color:#042C53; background:rgba(30,100,180,0.13); }
+
+  .c-teal   { background:#E1F5EE; border-color:#1D9E75; }
+  .c-teal   .node-title { color:#085041; border-color:#1D9E7555; }
+  .c-teal   .item { color:#0F6E56; }
+  .c-teal   .item.active,
+  .c-teal   .item.linked { color:#04342C; background:rgba(10,110,80,0.13); }
+
+  .c-amber  { background:#FAEEDA; border-color:#BA7517; }
+  .c-amber  .node-title { color:#633806; border-color:#BA751755; }
+  .c-amber  .item { color:#854F0B; }
+  .c-amber  .item.active,
+  .c-amber  .item.linked { color:#412402; background:rgba(140,80,10,0.13); }
+
+  .c-green  { background:#EAF3DE; border-color:#639922; }
+  .c-green  .node-title { color:#27500A; border-color:#63992255; }
+  .c-green  .item { color:#3B6D11; }
+  .c-green  .item.active,
+  .c-green  .item.linked { color:#173404; background:rgba(60,110,15,0.13); }
+
+  .c-coral  { background:#FAECE7; border-color:#D85A30; }
+  .c-coral  .node-title { color:#711B13; border-color:#D85A3055; }
+  .c-coral  .item { color:#993C1D; }
+  .c-coral  .item.active,
+  .c-coral  .item.linked { color:#4A1B0C; background:rgba(160,60,20,0.13); }
+
+  .c-gray   { background:#F1EFE8; border-color:#888780; }
+  .c-gray   .node-title { color:#2C2C2A; border-color:#88878055; }
+  .c-gray   .item { color:#5F5E5A; }
+  .c-gray   .item.active,
+  .c-gray   .item.linked { color:#111; background:rgba(80,80,75,0.13); }
+
+  .c-center {
+    background:#fff;
+    border: 2px solid #444;
+    border-radius: 14px;
+    text-align: center;
+  }
+  .c-center .node-title { font-size: 12px; border-bottom: none; margin-bottom: 0; color: #111; }
+
+  /* ── Reset button ── */
+  #btn-reset {
+    font-size: 10px;
+    padding: 4px 12px;
+    border: 1px solid #ccc;
+    border-radius: 6px;
+    background: #fff;
+    color: #555;
+    cursor: pointer;
+    transition: background 0.12s;
+    display: none;
+  }
+  #btn-reset:hover { background: #f0f0f0; }
+  #btn-reset.visible { display: inline-block; }
+</style>
+</head>
+<body>
+
+<!-- ══ HEADER ══ -->
+<div id="header">
+  <div>
+    <h1>Carte Mentale · Filippa Brink — Libéro Élite-Pro</h1>
+    <p>Cliquez sur un item pour afficher ses connexions — cliquez à nouveau ou sur le fond pour réinitialiser</p>
+  </div>
+  <div style="display:flex;align-items:center;gap:16px;flex-wrap:wrap;">
+    <div id="legend">
+      <div class="leg">
+        <svg width="44" height="12">
+          <line x1="2" y1="6" x2="36" y2="6" stroke="#E8000A" stroke-width="3.5"/>
+          <polygon points="36,2 44,6 36,10" fill="#E8000A"/>
+        </svg>
+        <span><strong>Interdépendants</strong></span>
+      </div>
+      <div class="leg">
+        <svg width="44" height="12">
+          <line x1="2" y1="6" x2="36" y2="6" stroke="#222" stroke-width="1.8"/>
+          <polygon points="36,3 44,6 36,9" fill="#222"/>
+        </svg>
+        <span><strong>Lien fort</strong></span>
+      </div>
+      <div class="leg">
+        <svg width="44" height="12">
+          <line x1="2" y1="6" x2="36" y2="6" stroke="#999" stroke-width="1.1" stroke-dasharray="5 3"/>
+          <polygon points="36,3 44,6 36,9" fill="#999"/>
+        </svg>
+        <span><strong>Lien indirect</strong></span>
+      </div>
+    </div>
+    <button id="btn-reset" onclick="reset()">✕ Réinitialiser</button>
+  </div>
+</div>
+
+<!-- ══ MAP ══ -->
+<div id="scroll-outer">
+<div id="wrap">
+<canvas id="cv" width="1800" height="720"></canvas>
+
+<!-- COL 1 — far left -->
+<div class="node c-coral" style="left:14px;top:30px;">
+  <div class="node-title">Facteurs Anatomiques</div>
+  <div class="item" data-id="anat-morpho">Morphologie</div>
+  <div class="item" data-id="anat-taille">Taille</div>
+  <div class="item" data-id="anat-enverg">Envergure</div>
+  <div class="item" data-id="anat-poids">Poids</div>
+  <div class="item" data-id="anat-age">Âge</div>
+</div>
+
+<div class="node c-gray" style="left:14px;top:390px;">
+  <div class="node-title">Facteurs Sociaux</div>
+  <div class="item" data-id="soc-staff">Staff</div>
+  <div class="item" data-id="soc-coeq">Coéquipiers</div>
+  <div class="item" data-id="soc-pub">Public</div>
+  <div class="item" data-id="soc-fam">Famille</div>
+  <div class="item" data-id="soc-ami">Amis</div>
+</div>
+
+<div class="node c-gray" style="left:14px;top:564px;">
+  <div class="node-title">Matériel et Infra</div>
+  <div class="item" data-id="mat-prat">Matériel pratique</div>
+  <div class="item" data-id="mat-entr">Matériel entraînement</div>
+  <div class="item" data-id="mat-musc">Équip. musculation</div>
+  <div class="item" data-id="mat-gym">Gymnase</div>
+  <div class="item" data-id="mat-salle">Salle de musculation</div>
+</div>
+
+<!-- COL 2 -->
+<div class="node c-purple" style="left:186px;top:30px;">
+  <div class="node-title">Facteurs Tactiques</div>
+  <div class="item" data-id="tac-lect">Lecture de jeu</div>
+  <div class="item" data-id="tac-adapt">Adaptation</div>
+  <div class="item" data-id="tac-antic">Anticipation</div>
+  <div class="item" data-id="tac-sys">Systèmes att/déf</div>
+  <div class="item" data-id="tac-jsb">Jeu sans ballon</div>
+  <div class="item" data-id="tac-org">Organisation coll.</div>
+  <div class="item" data-id="tac-adv">Adversaires</div>
+  <div class="item" data-id="tac-sout">Soutien</div>
+</div>
+
+<div class="node c-purple" style="left:186px;top:322px;">
+  <div class="node-title">Facteurs Techniques</div>
+  <div class="item" data-id="tec-att">Attaque</div>
+  <div class="item" data-id="tec-def">Défense</div>
+  <div class="item" data-id="tec-rec">Réception</div>
+  <div class="item" data-id="tec-pas">Passe</div>
+  <div class="item" data-id="tec-bloc">Bloc</div>
+  <div class="item" data-id="tec-serv">Service</div>
+  <div class="item" data-id="tec-prec">Précision</div>
+  <div class="item" data-id="tec-fv">Force-vitesse</div>
+</div>
+
+<div class="node c-blue" style="left:186px;top:582px;">
+  <div class="node-title">Facteurs Environnementaux</div>
+  <div class="item" data-id="env-soc">Facteurs sociaux</div>
+  <div class="item" data-id="env-club">Appartenance club</div>
+  <div class="item" data-id="env-regl">Règlement</div>
+  <div class="item" data-id="env-mat">Matériel &amp; infra</div>
+</div>
+
+<!-- COL 3 — centre -->
+<div class="node c-teal" style="left:368px;top:120px;">
+  <div class="node-title">Technico-Tactique</div>
+  <div class="item" data-id="tt-ftec">Facteurs techniques</div>
+  <div class="item" data-id="tt-ftac">Facteurs tactiques</div>
+  <div class="item" data-id="tt-fond">Fondamentaux volley</div>
+</div>
+
+<div class="node c-center" style="left:368px;top:330px;width:158px;min-width:0;">
+  <div class="node-title">
+    Filippa Brink<br>
+    <span style="font-size:9px;font-weight:400;">Libéro · Élite-Pro<br>168 cm · 24 ans</span>
+  </div>
+</div>
+
+<div class="node c-teal" style="left:368px;top:494px;">
+  <div class="node-title">Règlement et Club</div>
+  <div class="item" data-id="regl-reg">Règles</div>
+  <div class="item" data-id="regl-log">Logique interne</div>
+  <div class="item" data-id="regl-obj">Objectifs de saison</div>
+  <div class="item" data-id="regl-bat">Batterie de tests</div>
+  <div class="item" data-id="regl-plan">Planification</div>
+  <div class="item" data-id="regl-prog">Programmation</div>
+  <div class="item" data-id="regl-att">Attentes performance</div>
+</div>
+
+<!-- COL 4 -->
+<div class="node c-pink" style="left:560px;top:62px;">
+  <div class="node-title">Qualités Physiques</div>
+  <div class="item" data-id="qphy-coord">Coordination</div>
+  <div class="item" data-id="qphy-mob">Mobilité</div>
+  <div class="item" data-id="qphy-vit">Vitesse</div>
+  <div class="item" data-id="qphy-soup">Souplesse</div>
+  <div class="item" data-id="qphy-force">Force</div>
+  <div class="item" data-id="qphy-react">Réactivité</div>
+  <div class="item" data-id="qphy-explo">Explosivité</div>
+  <div class="item" data-id="qphy-det">Détente</div>
+  <div class="item" data-id="qphy-equi">Équilibre</div>
+  <div class="item" data-id="qphy-endu">Endurance</div>
+</div>
+
+<div class="node c-green" style="left:560px;top:500px;">
+  <div class="node-title">Facteurs « Hasard »</div>
+  <div class="item" data-id="has-arb">Arbitrage</div>
+  <div class="item" data-id="has-fait">Faits de jeu</div>
+  <div class="item" data-id="has-cal">Calendrier de match</div>
+</div>
+
+<!-- COL 5 -->
+<div class="node c-amber" style="left:750px;top:62px;">
+  <div class="node-title">Facteurs Bioénergétiques</div>
+  <div class="item" data-id="bio-alac">Anaérobie alactique</div>
+  <div class="item" data-id="bio-lac">Anaérobie lactique</div>
+  <div class="item" data-id="bio-aero">Aérobie</div>
+</div>
+
+<div class="node c-blue" style="left:750px;top:270px;">
+  <div class="node-title">Facteurs Psychologiques</div>
+  <div class="item" data-id="psy-motiv">Motivation</div>
+  <div class="item" data-id="psy-emot">Gestion des émotions</div>
+  <div class="item" data-id="psy-conc">Concentration</div>
+  <div class="item" data-id="psy-luc">Lucidité</div>
+  <div class="item" data-id="psy-dec">Prise de décision</div>
+  <div class="item" data-id="psy-conf">Confiance</div>
+  <div class="item" data-id="psy-rap">Rapport de force</div>
+</div>
+
+<div class="node c-green" style="left:750px;top:500px;">
+  <div class="node-title">Hygiène de Vie</div>
+  <div class="item" data-id="hyg-rec">Récupération</div>
+  <div class="item" data-id="hyg-som">Sommeil</div>
+  <div class="item" data-id="hyg-nut">Nutrition</div>
+  <div class="item" data-id="hyg-hyd">Hydratation</div>
+  <div class="item" data-id="hyg-fat">Gestion de la fatigue</div>
+</div>
+
+</div><!-- #wrap -->
+</div><!-- #scroll-outer -->
+
+<script>
+const cv  = document.getElementById('cv');
+const ctx = cv.getContext('2d');
+
+const connections = [
+  // ── ROUGE — interdépendants ──
+  ['tt-ftec','tec-rec','red'],   ['tt-ftec','tec-pas','red'],
+  ['tt-ftec','tec-att','red'],   ['tt-ftec','tec-serv','red'],
+  ['tt-ftec','tec-def','red'],   ['tt-ftec','tec-bloc','red'],
+  ['tt-ftac','tac-lect','red'],  ['tt-ftac','tac-antic','red'],
+  ['tt-ftac','tac-sys','red'],   ['tt-ftac','tac-org','red'],
+  ['tt-ftac','tac-adapt','red'],
+  ['qphy-force','bio-alac','red'], ['qphy-explo','bio-alac','red'],
+  ['qphy-vit','bio-alac','red'],   ['qphy-react','bio-alac','red'],
+  ['qphy-endu','bio-aero','red'],  ['qphy-endu','bio-lac','red'],
+  ['psy-conc','qphy-react','red'], ['psy-conc','qphy-coord','red'],
+  ['psy-dec','qphy-react','red'],  ['psy-motiv','qphy-endu','red'],
+  ['psy-conf','qphy-explo','red'], ['psy-emot','qphy-endu','red'],
+  ['psy-dec','tac-lect','red'],    ['psy-dec','tac-antic','red'],
+  ['psy-luc','tac-adapt','red'],   ['psy-rap','tac-adv','red'],
+
+  // ── NOIR — lien fort ──
+  ['qphy-force','qphy-explo','black'], ['qphy-explo','qphy-det','black'],
+  ['qphy-vit','qphy-react','black'],   ['qphy-coord','qphy-equi','black'],
+  ['qphy-mob','qphy-soup','black'],
+  ['anat-taille','qphy-det','black'],  ['anat-taille','qphy-explo','black'],
+  ['anat-enverg','qphy-coord','black'], ['anat-poids','qphy-force','black'],
+  ['anat-morpho','qphy-force','black'], ['anat-age','qphy-endu','black'],
+  ['hyg-rec','qphy-force','black'],    ['hyg-rec','qphy-endu','black'],
+  ['hyg-som','qphy-react','black'],    ['hyg-som','qphy-coord','black'],
+  ['hyg-nut','qphy-force','black'],    ['hyg-nut','qphy-endu','black'],
+  ['hyg-hyd','qphy-endu','black'],     ['hyg-fat','qphy-endu','black'],
+  ['hyg-nut','bio-aero','black'],      ['hyg-nut','bio-lac','black'],
+  ['hyg-rec','bio-alac','black'],
+  ['hyg-som','psy-conc','black'],   ['hyg-som','psy-motiv','black'],
+  ['hyg-fat','psy-motiv','black'],  ['hyg-fat','psy-emot','black'],
+  ['regl-prog','tt-ftec','black'],  ['regl-prog','tt-fond','black'],
+  ['regl-plan','tt-ftac','black'],  ['regl-obj','tt-ftac','black'],
+  ['regl-att','psy-motiv','black'], ['regl-att','psy-conf','black'],
+  ['regl-bat','qphy-force','black'],['regl-bat','qphy-endu','black'],
+  ['regl-log','tac-sys','black'],
+  ['soc-staff','psy-conf','black'], ['soc-staff','psy-motiv','black'],
+  ['soc-coeq','psy-conf','black'],  ['soc-coeq','psy-emot','black'],
+  ['soc-pub','psy-emot','black'],   ['soc-fam','psy-motiv','black'],
+  ['env-soc','soc-staff','black'],  ['env-soc','soc-coeq','black'],
+  ['env-regl','regl-reg','black'],  ['env-regl','regl-log','black'],
+  ['env-mat','mat-gym','black'],    ['env-mat','mat-prat','black'],
+  ['env-club','regl-obj','black'],
+  ['mat-salle','qphy-force','black'], ['mat-salle','qphy-explo','black'],
+  ['mat-musc','qphy-force','black'],  ['mat-gym','tt-fond','black'],
+  ['mat-entr','tt-fond','black'],
+  ['tec-rec','tec-pas','black'],   ['tec-att','tec-bloc','black'],
+  ['tec-prec','tec-serv','black'], ['tec-fv','tec-att','black'],
+  ['tac-lect','tac-antic','black'],['tac-org','tac-jsb','black'],
+
+  // ── POINTILLÉS — lien indirect ──
+  ['anat-taille','tec-serv','dash'], ['anat-enverg','tec-bloc','dash'],
+  ['anat-age','bio-aero','dash'],
+  ['has-arb','psy-emot','dash'],   ['has-fait','psy-luc','dash'],
+  ['has-cal','hyg-rec','dash'],    ['has-fait','tac-adapt','dash'],
+  ['regl-reg','has-arb','dash'],   ['regl-plan','has-cal','dash'],
+  ['soc-coeq','tt-ftac','dash'],   ['soc-ami','psy-conf','dash'],
+  ['mat-gym','env-mat','dash'],    ['mat-salle','env-mat','dash'],
+];
+
+let activeId = null;
+
+function getPos(id) {
+  const el = document.querySelector(`[data-id="${id}"]`);
+  if (!el) return null;
+  const wr = document.getElementById('wrap').getBoundingClientRect();
+  const er = el.getBoundingClientRect();
+  return { x: er.left - wr.left + er.width / 2, y: er.top - wr.top + er.height / 2 };
+}
+
+function drawArrow(ax, ay, bx, by, type, alpha) {
+  const cpx = (ax + bx) / 2 + (by - ay) * 0.12;
+  const cpy = (ay + by) / 2 - (bx - ax) * 0.12;
+  ctx.beginPath();
+  ctx.moveTo(ax, ay);
+  ctx.quadraticCurveTo(cpx, cpy, bx, by);
+  if (type === 'red') {
+    ctx.strokeStyle = '#E8000A'; ctx.lineWidth = 3.0; ctx.setLineDash([]);
+  } else if (type === 'black') {
+    ctx.strokeStyle = '#1a1a1a'; ctx.lineWidth = 1.6; ctx.setLineDash([]);
+  } else {
+    ctx.strokeStyle = '#888'; ctx.lineWidth = 1.0; ctx.setLineDash([5, 3]);
+  }
+  ctx.globalAlpha = alpha;
+  ctx.stroke();
+  ctx.setLineDash([]);
+  // arrowhead
+  const t = 0.92;
+  const qx = (1-t)*(1-t)*ax + 2*(1-t)*t*cpx + t*t*bx;
+  const qy = (1-t)*(1-t)*ay + 2*(1-t)*t*cpy + t*t*by;
+  const angle = Math.atan2(by - qy, bx - qx);
+  const alen = type === 'red' ? 9 : 7;
+  ctx.beginPath();
+  ctx.moveTo(bx, by);
+  ctx.lineTo(bx - alen*Math.cos(angle-0.42), by - alen*Math.sin(angle-0.42));
+  ctx.lineTo(bx - alen*Math.cos(angle+0.42), by - alen*Math.sin(angle+0.42));
+  ctx.closePath();
+  ctx.fillStyle = type === 'red' ? '#E8000A' : type === 'black' ? '#1a1a1a' : '#888';
+  ctx.fill();
+  ctx.globalAlpha = 1;
+}
+
+function draw(filterSet) {
+  ctx.clearRect(0, 0, cv.width, cv.height);
+  if (filterSet) {
+    // dim all first
+    connections.forEach(([a, b, type]) => {
+      if (filterSet.has(a) || filterSet.has(b)) return;
+      const pa = getPos(a), pb = getPos(b);
+      if (!pa || !pb) return;
+      ctx.beginPath(); ctx.moveTo(pa.x, pa.y); ctx.lineTo(pb.x, pb.y);
+      ctx.strokeStyle = '#ccc'; ctx.lineWidth = 0.6;
+      ctx.setLineDash([]); ctx.globalAlpha = 0.2; ctx.stroke(); ctx.globalAlpha = 1;
+    });
+    // draw active
+    connections.forEach(([a, b, type]) => {
+      if (!filterSet.has(a) && !filterSet.has(b)) return;
+      const pa = getPos(a), pb = getPos(b);
+      if (pa && pb) drawArrow(pa.x, pa.y, pb.x, pb.y, type,
+        type==='red' ? 0.90 : type==='black' ? 0.82 : 0.70);
+    });
+  } else {
+    connections.forEach(([a, b, type]) => {
+      const pa = getPos(a), pb = getPos(b);
+      if (pa && pb) drawArrow(pa.x, pa.y, pb.x, pb.y, type,
+        type==='red' ? 0.60 : type==='black' ? 0.38 : 0.28);
+    });
+  }
+}
+
+function applyHighlight(clickedId) {
+  const linked = new Set([clickedId]);
+  connections.forEach(([a, b]) => {
+    if (a === clickedId) linked.add(b);
+    if (b === clickedId) linked.add(a);
+  });
+  document.querySelectorAll('.item').forEach(el => {
+    const id = el.getAttribute('data-id');
+    el.classList.remove('active','linked','dimmed');
+    if (id === clickedId)       el.classList.add('active');
+    else if (linked.has(id))    el.classList.add('linked');
+    else                        el.classList.add('dimmed');
+  });
+  draw(linked);
+  document.getElementById('btn-reset').classList.add('visible');
+}
+
+function reset() {
+  activeId = null;
+  document.querySelectorAll('.item').forEach(el => el.classList.remove('active','linked','dimmed'));
+  document.getElementById('btn-reset').classList.remove('visible');
+  draw(null);
+}
+
+document.querySelectorAll('.item').forEach(el => {
+  el.addEventListener('click', function(e) {
+    e.stopPropagation();
+    const id = this.getAttribute('data-id');
+    if (activeId === id) { reset(); return; }
+    activeId = id;
+    applyHighlight(id);
+  });
+});
+
+document.getElementById('wrap').addEventListener('click', () => { if (activeId) reset(); });
+document.getElementById('scroll-outer').addEventListener('scroll', () => { if (activeId) draw(
+  (() => { const s=new Set([activeId]); connections.forEach(([a,b])=>{if(a===activeId)s.add(b);if(b===activeId)s.add(a);}); return s; })()
+); });
+
+setTimeout(() => draw(null), 120);
+</script>
+</body>
+</html>
